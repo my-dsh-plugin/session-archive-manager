@@ -8,7 +8,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-remotes/client'
 // The client-side summary shape, exactly as the runtime store carries it.
-import type { SessionListState, SessionSummary, WorkspaceListState } from '@deepseek-ai/dsh-client-runtime/client'
+import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import {
   assembleRows, createArchiveSource, groupRows, runActions, titleOf,
 } from '../src/client/section-controller.ts'
@@ -141,13 +142,12 @@ describe('groupRows', () => {
 })
 
 describe('createArchiveSource', () => {
-  const emptyWorkspace = (): WorkspaceListState => ({
-    items: [], archivedSessionIds: [], state: 'idle', phase: 'ready',
-    error: null, baselinesReady: true, recentWorkspaceId: undefined,
+  const emptyWorkspace = (): WorkspaceSnapshot => ({
+    items: [], archivedSessionIds: [], state: 'idle', phase: 'ready', error: null,
   })
   const emptySessions = (): SessionListState => ({
     ids: [], byId: {}, current: undefined, phase: 'ready',
-    subagentsByParent: {}, jobs: {},
+    subagentsByParent: {}, jobsBySession: {}, currentAddress: undefined,
   })
 
   it('publishes a stable snapshot between changes and rebuilds on feed updates', () => {
@@ -201,10 +201,10 @@ describe('runActions', () => {
     const result = await runActions([sid('a'), sid('b')], async (sessionId) => {
       if (String(sessionId) === 'a') {
         throw new Error(
-          "session delete failed: session-live: cannot delete session 'a': the session is running; stop it before deleting",
+          "workspace session delete failed: session-live: cannot delete session 'a': the session is open in this harness; close it before deleting",
         )
       }
-      throw new Error("session delete failed: session-not-found: cannot delete session 'b'")
+      throw new Error("workspace session delete failed: session-not-found: cannot delete session 'b'")
     })
     expect(result.failed).toEqual([
       { sessionId: sid('a'), message: expect.stringContaining('session-live'), code: 'session-live' },

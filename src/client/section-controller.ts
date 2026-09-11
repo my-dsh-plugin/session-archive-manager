@@ -11,7 +11,8 @@ import type { SessionId, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api
 // The CLIENT-side summary shape the runtime store carries (id/displayTitle/
 // projectionValues) — NOT the wire shape (sessionId/projections) the host
 // sends. Reading the wire fields off the store's rows yields no titles.
-import type { SessionListState, SessionSummary, WorkspaceListState } from '@deepseek-ai/dsh-client-runtime/client'
+import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 
 /** One archived session row the settings page renders, in archive order. */
 export interface ArchiveRow {
@@ -190,7 +191,7 @@ function groupsEqual(left: readonly ArchiveGroup[], right: readonly ArchiveGroup
  * @returns the observable source plus its disposal.
  */
 export function createArchiveSource(
-  workspaces: { getSnapshot(): WorkspaceListState; subscribe(listener: () => void): () => void },
+  workspaces: { getSnapshot(): WorkspaceSnapshot; subscribe(listener: () => void): () => void },
   sessions: { getSnapshot(): SessionListState; subscribe(listener: () => void): () => void },
 ): { source: CardSource<ArchiveSnapshot>; dispose(): void } {
   const build = (): ArchiveSnapshot => {
@@ -259,16 +260,16 @@ export async function runActions(
 
 /**
  * Project one action failure, extracting the RPC code from the runtime
- * service's `session <verb> failed: <code>: <message>` error format so the
- * page can categorize known business rejections (a live session, a vanished
- * session) instead of showing raw text.
+ * service's `workspace session <verb> failed: <code>: <message>` error format
+ * so the page can categorize known business rejections (a session open in the
+ * harness, a vanished session) instead of showing raw text.
  * @param sessionId - the failed id.
  * @param error - the thrown rejection.
  * @returns the structured failure.
  */
 export function failureOf(sessionId: SessionId, error: unknown): BatchResult['failed'][number] {
   const message = error instanceof Error ? error.message : String(error)
-  const code = /^session (?:unarchive|delete) failed: ([\w-]+): /.exec(message)?.[1]
+  const code = /^workspace session (?:unarchive|delete) failed: ([\w-]+): /.exec(message)?.[1]
   return {
     sessionId,
     message,

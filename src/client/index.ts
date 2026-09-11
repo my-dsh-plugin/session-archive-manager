@@ -10,9 +10,15 @@
 
 // Type-only: the ctx.locale Context merge.
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+// Type-only: the ctx.slots Context merge.
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: the ctx.settingsScope Context merge and the settings.section SlotMap entry.
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
+// Type-only: the ctx.workspaces Context merge.
+import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
+// Type-only: the ctx.sessions Context merge.
+import type {} from '@deepseek-ai/dsh-api-session-controller/client'
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type { SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import { ArchiveManagerSection } from './section.tsx'
 import type { ArchiveManagerSectionFace } from './section.tsx'
