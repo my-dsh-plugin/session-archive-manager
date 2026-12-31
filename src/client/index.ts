@@ -123,8 +123,16 @@ export function apply(ctx: ClientContext): void {
       actions: {
         unarchive: (sessionIds: readonly SessionId[]) =>
           runActions(sessionIds, sessionId => ctx.workspaces.unarchiveSession(sessionId)),
-        remove: (sessionIds: readonly SessionId[]) =>
-          runActions(sessionIds, sessionId => deleteSessionThrough(ctx.connection.rpc, sessionId)),
+        remove: async (sessionIds: readonly SessionId[]) => {
+          const result = await runActions(sessionIds, sessionId => deleteSessionThrough(ctx.connection.rpc, sessionId))
+          // The Host also announces each gone id on api-session/removed; a
+          // baseline refresh here is the fallback that keeps this page's
+          // session list authoritative after a partially successful batch.
+          if (result.failed.length < sessionIds.length) {
+            await ctx.sessions.refresh().catch(() => {})
+          }
+          return result
+        },
       },
     }),
   }, ArchiveManagerSection))

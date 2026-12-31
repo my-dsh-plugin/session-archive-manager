@@ -20,7 +20,7 @@
 插件分两半，都很小：
 
 - **浏览器端**：在设置导航注册一个 `settings.section` 页面。它把实时的 `workspaces.list` 归档集合与 `sessions.list` 摘要交叉派生为行。取消归档走核心的 `workspaces.unarchiveSession` Remote。它还负责让侧边栏不展示归档会话：从 `sidebar.workspaces` 这个公共槽位的 store 座位读取 ui-workspace 的共享视图 store 句柄，在 `shell.overlay` 注册一个绑定了同一 store 的不可见守卫组件；当开关开启时，在绘制前把任何 `show`/`only` 归档筛选改回 `default`（「隐藏已归档」）。开关保存在 `localStorage` 的 `dsh-session-archive-manager.hideArchivedInSidebar` 中，默认开启。
-- **宿主端**：DSH 0.4 在宿主上已经有 `workspaceRegistry.deleteSession`，但没有把它暴露成客户端 Remote。插件注册一个很小的 `TypertRemoteService`（命名空间 `sessionArchive`），其 `deleteSession(sessionId)` 方法委托给该注册表调用，并把业务拒绝映射为 `session-archive/*` Remote 错误码。浏览器通过现有 Connection 的 `/api` 通道调用它：不需要核心补丁、不需要 Harness fork、不新增 HTTP 面。
+- **宿主端**：DSH 0.4 在宿主上已经有 `workspaceRegistry.deleteSession`，但没有把它暴露成客户端 Remote。插件注册一个很小的 `TypertRemoteService`（命名空间 `sessionArchive`），其 `deleteSession(sessionId)` 方法委托给该注册表调用，并把业务拒绝映射为 `session-archive/*` Remote 错误码。删除成功后会通过 `api-session/removed` 通告每个已删除的会话 id（浏览器端也会刷新会话基线），因此已删除的行会立刻从侧边栏消失，而不会残留在「未分组」里。浏览器通过现有 Connection 的 `/api` 通道调用它：不需要核心补丁、不需要 Harness fork、不新增 HTTP 面。
 
 没有轮询。页面跟随运行时 Snapshot store 与 Host Gateway 的访问控制；非 owner 的对端默认被拒绝。
 

@@ -92,19 +92,23 @@ describe('host service activation', () => {
       }
       async deleteSession(sessionId: SessionId): Promise<readonly SessionId[]> {
         if (String(sessionId) === 'missing') throw named('WorkspaceUnknownSessionError')
-        return [sessionId]
+        return [sessionId, `${String(sessionId)}-child` as SessionId]
       }
     }
     const ctx = new Context()
+    const removed: string[] = []
+    ctx.on('api-session/removed', (sessionId) => { removed.push(String(sessionId)) })
     await ctx.plugin(FakeRegistry)
     await ctx.plugin(SessionArchiveHost)
     const service = ctx.get('sessionArchive') as SessionArchiveHost
     expect(service).toBeDefined()
-    expect(await service.deleteSession(sid('s1'))).toEqual({ deletedSessionIds: ['s1'] })
+    expect(await service.deleteSession(sid('s1'))).toEqual({ deletedSessionIds: ['s1', 's1-child'] })
+    expect(removed).toEqual(['s1', 's1-child'])
     await expect(service.deleteSession(sid('missing'))).rejects.toMatchObject({
       code: 'session-archive/session-not-found',
       details: { sessionId: 'missing' },
     })
+    expect(removed).toEqual(['s1', 's1-child'])
     expect(remoteMethods(service).map(marker => marker.method)).toEqual(['deleteSession'])
     await ctx.fiber?.dispose?.()
   })

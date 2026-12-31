@@ -16,6 +16,7 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import type {} from '@deepseek-ai/dsh-api-session-controller/types'
 import type {} from '@deepseek-ai/dsh-workspace'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { deleteFailure } from './delete-errors.ts'
@@ -57,6 +58,11 @@ export default class SessionArchiveHost extends TypertRemoteService {
   async deleteSession(sessionId: SessionId): Promise<SessionArchiveDeleteValue> {
     try {
       const deleted = await this.ctx.workspaceRegistry.deleteSession(sessionId)
+      // Deleting a cold stored Session does not dispose a live Session, so the
+      // Session Controller's usual `api-session/removed` frame never fires.
+      // Announce the gone ids on the forwarded event so every open client
+      // drops the deleted row instead of showing it under Ungrouped.
+      for (const id of deleted) this.ctx.emit('api-session/removed', id)
       return { deletedSessionIds: [...deleted] }
     } catch (error: unknown) {
       throw deleteFailure(sessionId, error)

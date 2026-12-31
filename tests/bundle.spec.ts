@@ -51,6 +51,7 @@ function fakeContext(rpcResult: unknown = { ok: true, value: { deletedSessionIds
   const registrations: Array<{ options: Record<string, unknown>; component: unknown }> = []
   const sidebarEntries: Array<{ store?: unknown }> = []
   const sidebarListeners = new Set<() => void>()
+  let refreshCount = 0
   const workspaces = feed({
     items: [],
     archivedSessionIds: ['s1', 's2'],
@@ -96,7 +97,10 @@ function fakeContext(rpcResult: unknown = { ok: true, value: { deletedSessionIds
       list: workspaces,
       unarchiveSession: async (sessionId: string) => { unarchived.push(sessionId) },
     },
-    sessions: { list: sessions },
+    sessions: {
+      list: sessions,
+      refresh: async () => { refreshCount += 1 },
+    },
     connection: {
       rpc: {
         call: async (...args: unknown[]) => {
@@ -113,6 +117,7 @@ function fakeContext(rpcResult: unknown = { ok: true, value: { deletedSessionIds
     effects,
     registrations,
     sidebarEntries,
+    refreshCount: () => refreshCount,
     fireSidebar: () => { for (const listener of [...sidebarListeners]) listener() },
   }
 }
@@ -158,7 +163,7 @@ describe('shipped client bundle', () => {
     const exports = registration.factory(() => ({})) as {
       apply(ctx: unknown): void
     }
-    const { ctx, calls, unarchived, registrations } = fakeContext()
+    const { ctx, calls, unarchived, registrations, refreshCount } = fakeContext()
     exports.apply(ctx)
     expect(registrations).toHaveLength(1)
     const { options } = registrations[0] ?? {}
@@ -187,12 +192,13 @@ describe('shipped client bundle', () => {
 
     expect(await face.actions.remove(['s1'])).toEqual({ failed: [] })
     expect(calls[0]).toEqual(['/api', 'sessionArchive/deleteSession', { args: { sessionId: 's1' } }])
+    expect(refreshCount()).toBe(1)
   })
 
   it('surfaces a refused Host deletion as a coded batch failure', async () => {
     const registration = loadClientRegistration()
     const exports = registration.factory(() => ({})) as { apply(ctx: unknown): void }
-    const { ctx, registrations } = fakeContext({
+    const { ctx, registrations, refreshCount } = fakeContext({
       ok: false,
       error: { code: 'session-archive/delete-busy', message: 'still busy', details: { sessionId: 's1' } },
     })
@@ -201,6 +207,7 @@ describe('shipped client bundle', () => {
     const result = await options.inject().actions.remove(['s1'])
     expect(result.failed).toHaveLength(1)
     expect(result.failed[0]?.code).toBe('session-archive/delete-busy')
+    expect(refreshCount()).toBe(0)
   })
 
   it('binds the ui-workspace view store and registers the archived-filter guard once the sidebar exists', () => {
