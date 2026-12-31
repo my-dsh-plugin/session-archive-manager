@@ -39,6 +39,30 @@
 
 仓库随附预构建的宿主入口与浏览器 bundle（`lib/` 已入库），使用方无需构建。
 
+### 从 npm 安装
+
+```sh
+pnpm dsh plugin add --profile <profile> @suninx/session-archive-manager
+```
+
+桌面版用 `desktop`，浏览器版用 `web`。在桌面版也可以打开 **插件 → 添加插件** 输入 `@suninx/session-archive-manager`，或用 `plugin_manager` 工具安装。手工等价做法是在 profile 的 `package.json` 中加入：
+
+```json
+"dependencies": {
+  "@suninx/session-archive-manager": "^0.2.1"
+}
+```
+
+```json
+"dsh": {
+  "profile": {
+    "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@suninx/session-archive-manager"]
+  }
+}
+```
+
+然后在 profile 目录执行 `pnpm install`。
+
 ### 从本地克隆安装
 
 ```sh
@@ -50,14 +74,14 @@ pnpm dsh plugin add --profile <profile> /path/to/session-archive-manager
 
 ```json
 "dependencies": {
-  "dsh-session-archive-manager": "link:/path/to/session-archive-manager"
+  "@suninx/session-archive-manager": "link:/path/to/session-archive-manager"
 }
 ```
 
 ```json
 "dsh": {
   "profile": {
-    "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-session-archive-manager"]
+    "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@suninx/session-archive-manager"]
   }
 }
 ```
@@ -66,7 +90,7 @@ pnpm dsh plugin add --profile <profile> /path/to/session-archive-manager
 
 ### 从桌面版安装
 
-打开 **插件 → 添加插件**，选择本地的 `session-archive-manager` 目录（或用 `plugin_manager` 工具安装到当前 profile），再启用对应行。带 HMR 的构建会直接激活宿主端与浏览器 bundle；若你的构建禁用了 HMR，刷新页面即可。
+打开 **插件 → 添加插件**，输入 `@suninx/session-archive-manager`、选择本地的 `session-archive-manager` 目录，或用 `plugin_manager` 工具安装到当前 profile，再启用对应行。带 HMR 的构建会直接激活宿主端与浏览器 bundle；若你的构建禁用了 HMR，刷新页面即可。
 
 ### 验证
 

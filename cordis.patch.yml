@@ -6,4 +6,4 @@
 # plugin has no configuration today, so no config overrides are tunable here.
 - insert:
     - id: session-archive-manager
-      name: dsh-session-archive-manager
+      name: "@suninx/session-archive-manager"

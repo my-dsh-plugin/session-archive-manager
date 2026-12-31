@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const outDir = resolve(root, 'lib')
-const packageName = 'dsh-session-archive-manager'
+const packageName = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).name
 
 /** Stylesheet path within the package -> transformed CSS text. */
 const stylesheets = new Map()

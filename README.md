@@ -39,6 +39,30 @@ The **Archived Sessions** entry sits in Settings after **Plugins**. Batch action
 
 The repository ships the prebuilt host entry and browser bundle in `lib/` (committed), so consumers never build.
 
+### From npm
+
+```sh
+pnpm dsh plugin add --profile <profile> @suninx/session-archive-manager
+```
+
+Use `desktop` for the Desktop profile or `web` for a browser profile. In the Desktop app you can also enter `@suninx/session-archive-manager` into **Plugins → Add plugin** (or install it with the `plugin_manager` tool). The manual equivalent is adding the package to the profile's `package.json`:
+
+```json
+"dependencies": {
+  "@suninx/session-archive-manager": "^0.2.1"
+}
+```
+
+```json
+"dsh": {
+  "profile": {
+    "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@suninx/session-archive-manager"]
+  }
+}
+```
+
+then `pnpm install` inside the profile directory.
+
 ### From a local clone
 
 ```sh
@@ -50,14 +74,14 @@ Use `desktop` for the Desktop profile or `web` for a browser profile. `dsh plugi
 
 ```json
 "dependencies": {
-  "dsh-session-archive-manager": "link:/path/to/session-archive-manager"
+  "@suninx/session-archive-manager": "link:/path/to/session-archive-manager"
 }
 ```
 
 ```json
 "dsh": {
   "profile": {
-    "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-session-archive-manager"]
+    "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@suninx/session-archive-manager"]
   }
 }
 ```
@@ -66,7 +90,7 @@ then `pnpm install` inside the profile directory.
 
 ### From the Desktop app
 
-Open **Plugins → Add plugin**, pick the local `session-archive-manager` directory (or install it into the active profile with the `plugin_manager` tool), then enable its row. With HMR the host half and the browser bundle activate without a full restart; reload the page if your build has HMR disabled.
+Open **Plugins → Add plugin** and enter `@suninx/session-archive-manager`, pick the local `session-archive-manager` directory, or install it into the active profile with the `plugin_manager` tool; then enable its row. With HMR the host half and the browser bundle activate without a full restart; reload the page if your build has HMR disabled.
 
 ### Verify
 

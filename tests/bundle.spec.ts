@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest'
 import { remoteMethods } from '@deepseek-ai/dsh-typert-protocol'
 
 const clientSource = readFileSync(new URL('../lib/client.js', import.meta.url), 'utf8')
+const packageName = (JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { name: string }).name
 
 interface ClientRegistration {
   id: string
@@ -135,7 +136,7 @@ describe('shipped host bundle', () => {
 describe('shipped client bundle', () => {
   it('registers one module with deferred stylesheet metadata and exports apply/inject', () => {
     const registration = loadClientRegistration()
-    expect(registration.id).toBe('dsh-session-archive-manager')
+    expect(registration.id).toBe(packageName)
     const styles = registration.meta?.().stylesheets ?? {}
     const css = styles['src/client/section.module.css']?.text({})
     expect(css).toContain('.sam')

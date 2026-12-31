@@ -1,8 +1,7 @@
 {
-  "name": "dsh-session-archive-manager",
+  "name": "@suninx/session-archive-manager",
   "description": "DeepSeek Harness 插件：在设置中查看并管理归档会话（取消归档 / 删除 / 批量删除 / 全量删除）。Manage archived sessions from DeepSeek Harness Settings: view, unarchive, delete, batch delete, delete all.",
   "version": "0.2.1",
-  "private": true,
   "type": "module",
   "packageManager": "pnpm@11.21.0",
   "engines": {
@@ -13,9 +12,11 @@
     "build": "node scripts/build.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.client.json --noEmit",
-    "check": "pnpm typecheck && pnpm build && pnpm test"
+    "check": "pnpm typecheck && pnpm build && pnpm test",
+    "prepublishOnly": "pnpm check"
   },
   "main": "lib/index.js",
+  "types": "./src/index.ts",
   "exports": {
     ".": {
       "types": "./src/index.ts",
@@ -31,9 +32,31 @@
     "lib/index.js",
     "lib/client.js",
     "src",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "README.zh.md"
   ],
   "license": "Apache-2.0",
+  "author": "suninx",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/my-dsh-plugin/session-archive-manager.git"
+  },
+  "homepage": "https://github.com/my-dsh-plugin/session-archive-manager#readme",
+  "bugs": {
+    "url": "https://github.com/my-dsh-plugin/session-archive-manager/issues"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "session-archive",
+    "archive",
+    "settings"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.3.0",
     "@deepseek-ai/dsh-api-session-controller": ">=0.4.0-rc.2 <0.5.0-0",
