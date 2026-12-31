@@ -47,6 +47,31 @@
   flex: 1;
 }
 
+.preference {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.preferenceText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.preferenceLabel {
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.preferenceHint {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
 .groupTitle {
   margin: 2px 0 4px;
   font-size: 14px;
@@ -57,6 +82,12 @@
 
 .group + .group {
   margin-top: 12px;
+}
+
+.groupCount {
+  margin-left: 6px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .list {

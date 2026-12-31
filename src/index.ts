@@ -6,24 +6,65 @@
  * retained accounting slots, delete single sessions, delete a selection, or
  * delete the whole archive at once.
  *
- * The plugin is UI-only: every operation rides the core
- * `workspace.unarchiveSession` / `workspace.deleteSession` RPCs and the
- * runtime's live workspaces/sessions stores. This host entry exists so the
- * bundle patch has a cordis plugin to mount; it registers nothing.
+ * DSH 0.4 ships `workspaces.unarchiveSession` to the browser and
+ * `workspaceRegistry.deleteSession` on the Host, but no Client Remote for
+ * deletion. The Host half below exposes that one missing operation as
+ * `sessionArchive/deleteSession`; every other step stays on the browser side.
  *
  * @module dsh-session-archive-manager
  */
 
 import type { Context } from '@deepseek-ai/cordis'
+import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import type {} from '@deepseek-ai/dsh-workspace'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { deleteFailure } from './delete-errors.ts'
+import { attachRemote } from './remote-marker.ts'
 
-export const name = 'session-archive-manager'
-export const inject: string[] = []
+/** Cordis service key and Typert Remote namespace of the Host half. */
+export const REMOTE_NAMESPACE = 'sessionArchive'
+
+/** Result of one permanent Session deletion. */
+export interface SessionArchiveDeleteValue {
+  /** The deleted Session ids: the requested root first, then its descendants. */
+  readonly deletedSessionIds: readonly SessionId[]
+}
 
 /**
- * Mount the host half. The plugin needs no host services — the settings
- * section and every operation live on the browser side.
- * @param _ctx - plugin context.
+ * Host half: exposes permanent Session deletion to the plugin's browser half.
+ *
+ * The method takes one plain identifier argument, so the Gateway's SRC
+ * reflection derives its `sessionId` wire parameter and validates JSON values
+ * without a generated Typert artifact. A non-owner Peer still passes the
+ * Gateway's access control on the touched `session` resource.
  */
-export function apply(_ctx: Context): void {
-  // No host-side behavior: the client bundle owns the whole feature.
+export default class SessionArchiveHost extends TypertRemoteService {
+  static inject = ['workspaceRegistry']
+
+  /**
+   * @param ctx - Host plugin context carrying the Workspace registry.
+   */
+  constructor(ctx: Context) {
+    super(ctx, REMOTE_NAMESPACE, { namespace: REMOTE_NAMESPACE })
+  }
+
+  /**
+   * Permanently delete one Session with its subagent and side-conversation
+   * descendants. Live work is stopped by the registry before removal.
+   * @param sessionId - Session to delete.
+   * @returns the deleted Session ids, root first.
+   */
+  async deleteSession(sessionId: SessionId): Promise<SessionArchiveDeleteValue> {
+    try {
+      const deleted = await this.ctx.workspaceRegistry.deleteSession(sessionId)
+      return { deletedSessionIds: [...deleted] }
+    } catch (error: unknown) {
+      throw deleteFailure(sessionId, error)
+    }
+  }
 }
+
+attachRemote(SessionArchiveHost.prototype, 'deleteSession', {
+  name: 'deleteSession',
+  resources: { session: (sessionId: SessionId) => sessionId },
+})

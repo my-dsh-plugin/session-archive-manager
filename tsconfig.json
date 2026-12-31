@@ -1,18 +1,22 @@
 {
-  "extends": "../deepseek-harness/tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": "src",
-    "outDir": "lib/types"
+    "target": "ES2024",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2024"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "types": ["node"]
   },
   "include": [
-    "src"
-  ],
-  "exclude": [
-    "src/client"
-  ],
-  "references": [
-    {
-      "path": "../deepseek-harness/vendor/cordis"
-    }
+    "src/index.ts",
+    "src/delete-errors.ts",
+    "src/remote-marker.ts",
+    "tests/host.spec.ts",
+    "tests/bundle.spec.ts"
   ]
 }

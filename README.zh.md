@@ -1,6 +1,6 @@
 # session-archive-manager
 
-在 DeepSeek Harness 设置页查看归档会话，支持取消归档、删除、批量删除与全量删除 —— 补上 Harness 本身缺失的归档会话管理入口。
+在 DeepSeek Harness 设置页查看归档会话，支持取消归档、删除、批量删除与全量删除，并让归档会话保持不出现在左侧边栏。
 
 > English: [README.md](README.md)
 
@@ -9,58 +9,44 @@
 - **查看**全部归档会话：标题、工作区、工作目录与最近更新时间。归档会话会被所有会话列表隐藏，只有这里能看到。
 - **取消归档**单个或选中的会话：归档时保留的工作区归属槽位会被恢复，会话重新出现在原有位置。
 - **删除**单个会话、**删除所选**或**全量删除**全部归档会话，均有内联确认，防止误删。
+- **分组视图**：按工作区注册顺序分组（未归属的收进末尾的「未分组」），显示每组数量、运行中/空白徽标，以及带半选态的全选框。
+- **让归档会话不出现在侧边栏（默认开启）**：插件会把侧边栏内置的归档筛选锁定为「隐藏已归档」，因此归档提示里的「筛选已归档会话」以及视图选项中的「全部对话（显示已归档）」「仅显示已归档」都不会在左侧边栏显示归档会话。在设置页取消勾选「在侧边栏隐藏归档会话」即可恢复 DSH 内置的筛选行为。
 - **实时刷新**：列表跟随宿主的归档集合与会话摘要实时更新；操作通过运行时 store 即时生效。
-- **能力检测**：在缺少核心 API 的 Harness 上，页面自动降级为只读列表并给出明确的升级提示，而不是出现点了报错的按钮。
+- **本地化失败提示**：宿主拒绝被映射为稳定的错误码，并显示为可操作的中文/英文提示，而不是原始诊断文本。
+- **能力检测**：在缺少核心取消归档 API 的 Harness 上，页面自动降级为只读列表并给出明确的升级提示，而不是出现点了报错的按钮。
 
 ## 工作原理
 
-本插件只提供界面。归档行由实时的 `workspaces.list` 归档集合与 `sessions.list` 摘要交叉派生而来，所有操作都通过 `workspaces` 运行时服务调用核心的 `workspace.unarchiveSession` / `workspace.deleteSession` RPC。没有轮询，宿主侧除了 RPC 本身没有任何插件代码。
+插件分两半，都很小：
+
+- **浏览器端**：在设置导航注册一个 `settings.section` 页面。它把实时的 `workspaces.list` 归档集合与 `sessions.list` 摘要交叉派生为行。取消归档走核心的 `workspaces.unarchiveSession` Remote。它还负责让侧边栏不展示归档会话：从 `sidebar.workspaces` 这个公共槽位的 store 座位读取 ui-workspace 的共享视图 store 句柄，在 `shell.overlay` 注册一个绑定了同一 store 的不可见守卫组件；当开关开启时，在绘制前把任何 `show`/`only` 归档筛选改回 `default`（「隐藏已归档」）。开关保存在 `localStorage` 的 `dsh-session-archive-manager.hideArchivedInSidebar` 中，默认开启。
+- **宿主端**：DSH 0.4 在宿主上已经有 `workspaceRegistry.deleteSession`，但没有把它暴露成客户端 Remote。插件注册一个很小的 `TypertRemoteService`（命名空间 `sessionArchive`），其 `deleteSession(sessionId)` 方法委托给该注册表调用，并把业务拒绝映射为 `session-archive/*` Remote 错误码。浏览器通过现有 Connection 的 `/api` 通道调用它：不需要核心补丁、不需要 Harness fork、不新增 HTTP 面。
+
+没有轮询。页面跟随运行时 Snapshot store 与 Host Gateway 的访问控制；非 owner 的对端默认被拒绝。
 
 ## 截图
 
 ![归档会话设置页](assets/settings-full.png)
 
-设置页「插件」之后的「归档会话」入口。归档会话按工作区分组并显示小组标题，未归属任何工作区的会话收进末尾的「未分组」桶；列表上方的工具栏提供取消归档、删除所选与全量删除。
+设置页「插件」之后的「归档会话」入口。列表上方的工具栏提供取消归档、删除所选与全量删除。
 
 ## 依赖要求
 
-Harness 目前尚未内置取消归档/删除 API（也没有上游发布渠道），所以**现阶段必须使用 deepseek-harness 源码 checkout 并应用本仓库随附的补丁**。缺少这些 API 时，设置页会以只读方式显示归档列表并提示升级。
+- DeepSeek Harness **`^0.4.0-rc.2`**（见 `engines.dsh`）。更早的版本没有本插件依赖的客户端取消归档 API 与宿主 `workspaceRegistry.deleteSession`。
+- 不需要核心补丁，不需要额外的 harness checkout，也不需要 fork。
 
 ## 安装
 
-**插件本身永远不需要构建。** 仓库随附预构建的宿主入口与浏览器 bundle（`lib/` 已入库），安装 = 克隆/拉取 + 一条命令 —— 本仓库不用 `pnpm install`、没有 `prepare` 脚本、不需要 `allowBuilds` 批准。整个流程里唯一的构建是第 1 步给核心打补丁后 harness 自己的重建。
+仓库随附预构建的宿主入口与浏览器 bundle（`lib/` 已入库），使用方无需构建。
 
-### 1. 给 Harness 核心打补丁
-
-在本仓库目录下，对着你的 deepseek-harness checkout 执行（补丁固定基于上游提交 `47f943859b`；其他提交可能需要 `git apply -3` 手工解决）：
-
-```sh
-node scripts/apply-patch.mjs /path/to/deepseek-harness
-cd /path/to/deepseek-harness
-npm run build:lib:host
-npm run build:lib:client
-```
-
-补丁文件为 `patches/dsh-core-unarchive-delete.patch`，新增两个 workspace RPC、session-persistence 的 delete 能力（JSONL/SQLite 后端）、客户端 runtime 动作及配套测试。纯增量改动，不改变任何现有行为。
-
-### 2. 安装插件（无需构建）
-
-**本地克隆安装（推荐，便于迭代）** —— 以 link 方式安装：直接使用已入库的 `lib/`，在克隆目录里 `git pull` 即可更新插件，无需任何构建：
+### 从本地克隆安装
 
 ```sh
 git clone https://github.com/my-dsh-plugin/session-archive-manager.git
-pnpm dsh plugin add --profile web /path/to/session-archive-manager
+pnpm dsh plugin add --profile <profile> /path/to/session-archive-manager
 ```
 
-（用你 harness checkout 里的 `dsh` CLI；`DSH_HOME` 不是默认的 `~/.dsh` 时请指向你的 harness home。）
-
-**直接 git 安装** —— pnpm 拉取仓库后直接使用已入库的 `lib/`，不会运行任何构建脚本：
-
-```sh
-pnpm dsh plugin add --profile web github:my-dsh-plugin/session-archive-manager
-```
-
-`dsh plugin add` 会添加依赖并自动 reconcile `dsh.profile.bundles` 图层列表。手工等价做法是编辑 profile 的 `package.json`：
+桌面版用 `desktop`，浏览器版用 `web`。`dsh plugin add` 会添加依赖并同步 `dsh.profile.bundles` 层列表。手工等价做法是在 profile 的 `package.json` 中加入：
 
 ```json
 "dependencies": {
@@ -76,64 +62,40 @@ pnpm dsh plugin add --profile web github:my-dsh-plugin/session-archive-manager
 }
 ```
 
-然后在 profile 目录里执行 `pnpm install`。
+然后在 profile 目录执行 `pnpm install`。
 
-### 3. 重启并验证
+### 从桌面版安装
 
-重启 Harness（`npx @deepseek-ai/dsh web` 或你自己的启动方式）。设置页「插件」之后会出现「归档会话」入口。
+打开 **插件 → 添加插件**，选择本地的 `session-archive-manager` 目录（或用 `plugin_manager` 工具安装到当前 profile），再启用对应行。带 HMR 的构建会直接激活宿主端与浏览器 bundle；若你的构建禁用了 HMR，刷新页面即可。
 
-- 页面显示只读提示 → 核心补丁没有生效（检查重建步骤，或旧进程是否完全退出）。
-- 完全没有菜单入口 → 插件不在运行中 profile 的 bundle 图层里（重新执行 `dsh plugin add`，检查 bundles 列表）。
+### 验证
 
-### DeepSeek Harness Desktop(桌面端)一键安装
-
-桌面端用户既不需要 harness checkout,也不需要打核心补丁:桌面端 harness 由 my-dsh-plugin
-fork 构建,已内置归档/恢复/删除的核心能力。在**普通终端**执行一次(不要在 App 自带的
-harness 会话里跑——那里的应用安装目录和 App 数据目录是沙箱/只读的,macOS 尤其如此):
-
-```sh
-bash <(curl -Ls https://raw.githubusercontent.com/my-dsh-plugin/session-archive-manager/main/scripts/install-desktop.sh) --restart
-```
-
-脚本幂等:从 GitHub 拉取插件(预编译 `lib/`,无需构建);若需要则把
-`"session-archive-manager"` 加入内嵌 harness 的 `WEB_SETTINGS_NAMESPACES` 白名单;装入桌面
-web profile 并注册 bundle;`--restart` 重启 App。之后设置里出现 **「归档会话」** 条目。
-可用环境变量覆盖:`DSH_DESKTOP_APP`、`DSH_DESKTOP_HOME`、`DSH_SKILL_SOURCE_DIR`。
-
-> 使用已发布桌面包的最终用户无需任何手动步骤 —— 升级重启即可;插件已 seed,白名单已在
-> 随包 harness 中。
-
-## 维护
-
-补丁固定在一个 harness 基座提交上，上游移动后会产生漂移。你的 checkout 更新后，重新生成并验证补丁再提交：
-
-```sh
-node scripts/regenerate-patch.mjs /path/to/deepseek-harness
-git -C /path/to/deepseek-harness stash
-git -C /path/to/deepseek-harness apply --check /path/to/session-archive-manager/patches/dsh-core-unarchive-delete.patch
-git -C /path/to/deepseek-harness stash pop
-```
-
-再生成只覆盖本插件的核心扩展（无关的本地改动会被自动排除）。当扩展重新基于更新的上游提交时，用 `DSH_PATCH_BASE=<commit>` 指定新的基座。
+打开 **设置 → 归档会话**。若入口完全缺失，检查 **插件** 页中该 bundle 是否存在且对应行已启用；若页面显示只读提示，说明当前 Harness 缺少所需的 `workspace.unarchiveSession` API。
 
 ## 开发
 
-构建只服务于**改动插件本身** —— 使用者永远不需要构建。因为客户端 bundle 由 harness 共享预设产出，需要旁边的 `deepseek-harness` checkout（`../deepseek-harness`）：
+只有修改插件本身才需要构建（使用方从不构建）。构建用 Node 22.19+ 即可，运行时的 Node 由 Harness 自己提供。
 
 ```sh
 pnpm install
-pnpm test       # vitest：控制器与行组装测试
-pnpm typecheck  # tsc -b 检查 src 与测试（对照 harness checkout）
-pnpm build      # tsc 声明 + tsdown 宿主 + 客户端 bundle 到 lib/
+pnpm typecheck   # 分别检查宿主程序与客户端程序
+pnpm test        # vitest：控制器、宿主 Remote 标记、错误映射
+pnpm build       # esbuild → lib/index.js + lib/client.js
+pnpm check       # typecheck + build + test
 ```
 
-构建完成后请把 `lib/` 一并提交，保证使用者拿到的始终是预构建产物（link 安装的 profile 只需 `git pull` 即可收到更新）。
+构建是自包含的（esbuild，无需兄弟 harness checkout）。浏览器产物使用当前 DSH 的客户端模块格式：`window.__ModuleLoader__.load({ id, factory, meta })` 注册，延迟的 `meta()` 发布 CSS 模块文本，由渲染器随插件生命周期安装/移除页面样式。
 
-## 已知限制与待办
+构建后请提交 `lib/`，这样使用方（link 安装的 profile 只需 `git pull`）就能拿到新的预构建产物。
 
-- 只有正在运行回合的会话会被拒绝删除；先停止回合，再删除。空闲驻留的会话可直接删除。
-- 被删除会话产生的附件不会被垃圾回收，仍留在附件库中；附件库按内容寻址，且被日志导出共享。
-- 会话搜索索引会在下一次对账时移除已删除的会话；运行中的 Web 客户端侧边栏从自己的 store 刷新，可能在下次列表刷新前仍显示该行。
+## 已知限制
+
+- 永久删除走宿主注册表自己的删除流程：会先停止会话的运行中工作再移除已存储历史，因此忙碌的会话可能短暂返回 `session-archive/delete-busy`，稍后重试即可。
+- 删除会话会同时删除它的子代理与侧边对话后代（注册表的删除集合）；子代理不能单独删除。
+- 被删除会话的附件不会被回收，仍留在附件存储中。
+- 已失效但仍留在归档集合里的会话 id 会显示为「（会话已不存在）」。删除它会得到 `session-archive/session-not-found`；**取消归档**可把它从归档集合中移除。
+- 宿主端是通过 Gateway 的 source（SRC）模式提供的第三方 Typert Remote（本包没有生成的 Typert 产物）；它只有一个纯标识符参数 `sessionId`，由 SRC 按 JSON 校验。
+- 开启「在侧边栏隐藏归档会话」时，内置归档提示里的「筛选已归档会话」以及视图选项中的「全部对话（显示已归档）」「仅显示已归档」都会被立即改回「隐藏已归档」；归档会话仍可在本插件的「归档会话」设置页中管理。该守卫依赖 DSH 0.4.0-rc.2 中 ui-workspace 的视图 store store 座位（`archivedFilter`、`setArchivedFilter`）；若未来版本重命名该状态，守卫会失效并自动回退到 DSH 内置筛选行为。
 
 ## 许可证
 

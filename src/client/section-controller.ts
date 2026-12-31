@@ -1,18 +1,22 @@
 /**
  * The section's data logic: cross-referencing the live workspaces archive
- * set with the live session summaries, plus the sequential batch-action
- * runner. Pure functions of their inputs — no Cordis, no React — so every
- * decision is unit-testable.
+ * set with the live session summaries, the sequential batch-action runner,
+ * and the Host Remote call that permanently deletes one Session. Pure
+ * functions of their inputs — no Cordis, no React — so every decision is
+ * unit-testable.
  *
  * @module dsh-session-archive-manager/client/section-controller
  */
 
-import type { SessionId, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-remotes/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 // The CLIENT-side summary shape the runtime store carries (id/displayTitle/
-// projectionValues) — NOT the wire shape (sessionId/projections) the host
-// sends. Reading the wire fields off the store's rows yields no titles.
+// projectionValues) — NOT the wire shape the host sends. Reading the wire
+// fields off the store's rows yields no titles.
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+
+/** Typert Remote endpoint the Host half serves for permanent deletion. */
+export const DELETE_ENDPOINT = 'sessionArchive/deleteSession'
 
 /** One archived session row the settings page renders, in archive order. */
 export interface ArchiveRow {
@@ -58,9 +62,57 @@ export interface BatchResult {
   failed: Array<{
     sessionId: SessionId
     message: string
-    /** RPC code extracted from the service error, when it is a business code. */
+    /** RPC code extracted from the service or Remote error, when one is present. */
     code?: string
   }>
+}
+
+/** Bare RPC face of `ctx.connection.rpc` that the delete call needs. */
+export interface HostRpc {
+  call(channel: string, endpoint: string, payload: unknown, signal?: AbortSignal): Promise<
+    | { readonly ok: true; readonly value: unknown }
+    | {
+      readonly ok: false
+      readonly error: { readonly code: string; readonly message: string; readonly details?: unknown }
+    }
+  >
+}
+
+/** A refused Host Remote call, formatted like the runtime's workspace command errors. */
+export class ArchiveActionError extends Error {
+  /**
+   * @param rpcCode - stable Host/Remote failure code.
+   * @param message - business diagnostic from the Host.
+   * @param details - typed failure details, when the Host supplied them.
+   */
+  constructor(
+    readonly rpcCode: string,
+    message: string,
+    readonly details?: unknown,
+  ) {
+    super(`workspace session delete failed: ${rpcCode}: ${message}`)
+    this.name = 'ArchiveActionError'
+  }
+}
+
+/**
+ * Permanently delete one Session through the plugin's Host Remote. The call
+ * rides Connection's `/api` channel directly because the endpoint is served
+ * in the Gateway's source (SRC) mode without a generated Client contribution.
+ * @param rpc - the client Connection RPC face.
+ * @param sessionId - Session to delete.
+ */
+export async function deleteSessionThrough(rpc: HostRpc, sessionId: SessionId): Promise<void> {
+  let result: Awaited<ReturnType<HostRpc['call']>>
+  try {
+    result = await rpc.call('/api', DELETE_ENDPOINT, { args: { sessionId: String(sessionId) } })
+  } catch (error: unknown) {
+    throw new ArchiveActionError(
+      'session-archive/connection',
+      error instanceof Error ? error.message : String(error),
+    )
+  }
+  if (!result.ok) throw new ArchiveActionError(result.error.code, result.error.message, result.error.details)
 }
 
 /**
@@ -71,7 +123,7 @@ export interface BatchResult {
  * @returns the display label, or `undefined` when the row carries neither.
  */
 export function titleOf(summary: SessionSummary): string | undefined {
-  return summary.displayTitle ?? summary.title
+  return summary.displayTitle || summary.title
 }
 
 /**
@@ -259,17 +311,34 @@ export async function runActions(
 }
 
 /**
- * Project one action failure, extracting the RPC code from the runtime
- * service's `workspace session <verb> failed: <code>: <message>` error format
- * so the page can categorize known business rejections (a session open in the
- * harness, a vanished session) instead of showing raw text.
+ * Extract the RPC code from an action failure: our own `ArchiveActionError`
+ * carries it on `rpcCode`, the runtime's `WorkspaceCommandError` on
+ * `rpcError.code`, and the message fallback keeps older error shapes readable.
+ * @param error - the thrown rejection.
+ * @returns the business code, when one is present.
+ */
+export function failureCodeOf(error: unknown): string | undefined {
+  if (typeof error === 'object' && error !== null) {
+    const rpcCode = (error as { rpcCode?: unknown }).rpcCode
+    if (typeof rpcCode === 'string') return rpcCode
+    const rpcError = (error as { rpcError?: { code?: unknown } }).rpcError
+    if (typeof rpcError?.code === 'string') return rpcError.code
+    const code = (error as { code?: unknown }).code
+    if (typeof code === 'string' && code !== 'WORKSPACE_COMMAND_REFUSED') return code
+  }
+  const message = error instanceof Error ? error.message : String(error)
+  return /^workspace session (?:unarchive|delete) failed: ([^\s:]+): /.exec(message)?.[1]
+}
+
+/**
+ * Project one action failure into the page's failure record.
  * @param sessionId - the failed id.
  * @param error - the thrown rejection.
  * @returns the structured failure.
  */
 export function failureOf(sessionId: SessionId, error: unknown): BatchResult['failed'][number] {
   const message = error instanceof Error ? error.message : String(error)
-  const code = /^workspace session (?:unarchive|delete) failed: ([\w-]+): /.exec(message)?.[1]
+  const code = failureCodeOf(error)
   return {
     sessionId,
     message,
