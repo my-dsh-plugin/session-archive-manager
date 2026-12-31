@@ -37,7 +37,7 @@ The **Archived Sessions** entry sits in Settings after **Plugins**. Batch action
 
 ## Install
 
-The repository ships the prebuilt host entry and browser bundle in `lib/` (committed), so consumers never build.
+The package is published on npm as `@suninx/session-archive-manager` with the prebuilt host entry and browser bundle in `lib/`, so consumers never build.
 
 ### From npm
 
@@ -45,7 +45,7 @@ The repository ships the prebuilt host entry and browser bundle in `lib/` (commi
 pnpm dsh plugin add --profile <profile> @suninx/session-archive-manager
 ```
 
-Use `desktop` for the Desktop profile or `web` for a browser profile. In the Desktop app you can also enter `@suninx/session-archive-manager` into **Plugins → Add plugin** (or install it with the `plugin_manager` tool). The manual equivalent is adding the package to the profile's `package.json`:
+Use `desktop` for the Desktop profile or `web` for a browser profile. In the Desktop app you can open **Plugins → Add plugin** and enter `@suninx/session-archive-manager` (or install it into the active profile with the `plugin_manager` tool). The manual equivalent is adding the package to the profile's `package.json`:
 
 ```json
 "dependencies": {
@@ -61,36 +61,7 @@ Use `desktop` for the Desktop profile or `web` for a browser profile. In the Des
 }
 ```
 
-then `pnpm install` inside the profile directory.
-
-### From a local clone
-
-```sh
-git clone https://github.com/my-dsh-plugin/session-archive-manager.git
-pnpm dsh plugin add --profile <profile> /path/to/session-archive-manager
-```
-
-Use `desktop` for the Desktop profile or `web` for a browser profile. `dsh plugin add` adds the dependency and reconciles the `dsh.profile.bundles` layer list. The manual equivalent is adding the package to the profile's `package.json`:
-
-```json
-"dependencies": {
-  "@suninx/session-archive-manager": "link:/path/to/session-archive-manager"
-}
-```
-
-```json
-"dsh": {
-  "profile": {
-    "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@suninx/session-archive-manager"]
-  }
-}
-```
-
-then `pnpm install` inside the profile directory.
-
-### From the Desktop app
-
-Open **Plugins → Add plugin** and enter `@suninx/session-archive-manager`, pick the local `session-archive-manager` directory, or install it into the active profile with the `plugin_manager` tool; then enable its row. With HMR the host half and the browser bundle activate without a full restart; reload the page if your build has HMR disabled.
+then `pnpm install` inside the profile directory. Enable the bundle's row in **Plugins** if it is not enabled automatically. With HMR the host half and the browser bundle activate without a full restart; reload the page if your build has HMR disabled.
 
 ### Verify
 
@@ -110,7 +81,7 @@ pnpm check       # typecheck + build + test
 
 The build is self-contained (esbuild, no sibling harness checkout). The browser bundle is emitted in the current DSH client-module format: a `window.__ModuleLoader__.load({ id, factory, meta })` registration whose deferred `meta()` publishes the CSS module text, so the renderer installs and removes the page's styles with the plugin's lifetime.
 
-After a build, commit `lib/` so consumers keep getting the prebuilt artifacts (a `git pull` is all a link-installed profile needs to pick up a change).
+After a build, commit `lib/` and publish a new version so consumers receive the updated prebuilt artifacts.
 
 ## Known limitations
 

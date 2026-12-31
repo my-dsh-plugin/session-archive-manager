@@ -37,7 +37,7 @@
 
 ## 安装
 
-仓库随附预构建的宿主入口与浏览器 bundle（`lib/` 已入库），使用方无需构建。
+包已发布到 npm：`@suninx/session-archive-manager`，并随附预构建的宿主入口与浏览器 bundle（`lib/`），使用方无需构建。
 
 ### 从 npm 安装
 
@@ -45,7 +45,7 @@
 pnpm dsh plugin add --profile <profile> @suninx/session-archive-manager
 ```
 
-桌面版用 `desktop`，浏览器版用 `web`。在桌面版也可以打开 **插件 → 添加插件** 输入 `@suninx/session-archive-manager`，或用 `plugin_manager` 工具安装。手工等价做法是在 profile 的 `package.json` 中加入：
+桌面版用 `desktop`，浏览器版用 `web`。在桌面版也可以打开 **插件 → 添加插件** 输入 `@suninx/session-archive-manager`，或用 `plugin_manager` 工具安装到当前 profile。手工等价做法是在 profile 的 `package.json` 中加入：
 
 ```json
 "dependencies": {
@@ -61,36 +61,7 @@ pnpm dsh plugin add --profile <profile> @suninx/session-archive-manager
 }
 ```
 
-然后在 profile 目录执行 `pnpm install`。
-
-### 从本地克隆安装
-
-```sh
-git clone https://github.com/my-dsh-plugin/session-archive-manager.git
-pnpm dsh plugin add --profile <profile> /path/to/session-archive-manager
-```
-
-桌面版用 `desktop`，浏览器版用 `web`。`dsh plugin add` 会添加依赖并同步 `dsh.profile.bundles` 层列表。手工等价做法是在 profile 的 `package.json` 中加入：
-
-```json
-"dependencies": {
-  "@suninx/session-archive-manager": "link:/path/to/session-archive-manager"
-}
-```
-
-```json
-"dsh": {
-  "profile": {
-    "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@suninx/session-archive-manager"]
-  }
-}
-```
-
-然后在 profile 目录执行 `pnpm install`。
-
-### 从桌面版安装
-
-打开 **插件 → 添加插件**，输入 `@suninx/session-archive-manager`、选择本地的 `session-archive-manager` 目录，或用 `plugin_manager` 工具安装到当前 profile，再启用对应行。带 HMR 的构建会直接激活宿主端与浏览器 bundle；若你的构建禁用了 HMR，刷新页面即可。
+然后在 profile 目录执行 `pnpm install`。若对应 bundle 行未自动启用，在 **插件** 页启用它。带 HMR 的构建会直接激活宿主端与浏览器 bundle；若你的构建禁用了 HMR，刷新页面即可。
 
 ### 验证
 
@@ -110,7 +81,7 @@ pnpm check       # typecheck + build + test
 
 构建是自包含的（esbuild，无需兄弟 harness checkout）。浏览器产物使用当前 DSH 的客户端模块格式：`window.__ModuleLoader__.load({ id, factory, meta })` 注册，延迟的 `meta()` 发布 CSS 模块文本，由渲染器随插件生命周期安装/移除页面样式。
 
-构建后请提交 `lib/`，这样使用方（link 安装的 profile 只需 `git pull`）就能拿到新的预构建产物。
+构建后请提交 `lib/` 并发布新版本，使用方即可拿到更新后的预构建产物。
 
 ## 已知限制
 
